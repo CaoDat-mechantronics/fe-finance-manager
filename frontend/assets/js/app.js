@@ -1,4 +1,5 @@
-import { api, authStore, del, get, patch, post } from "./api.js";
+import { setupSecurity, loginOptions, loadSecurity, loadAvatar } from "./security.js";
+import { api, authStore, del, get, patch, post, restore, endSession } from "./api.js";
 import { downloadCSV, escapeHTML, formatDailyBalance, formatDate, formatMoney, formJSON, monthRange, parseThousandsInput, qs, qsa, todayISO, toISO, weekRange } from "./utils.js";
 const state = {
   user: null, groups: [], scope: "personal", groupId: null,
@@ -27,10 +28,15 @@ function setAuthScreen(authenticated) {
   qs("#auth-screen").classList.toggle("hidden", authenticated);
   qs("#app-shell").classList.toggle("hidden", !authenticated);
 }
-function logout() {
-  authStore.token = null; state.user = null; setAuthScreen(false); document.body.classList.remove("dark"); document.querySelector('meta[name="theme-color"]').content = "#0f766e";
+let closing = false;
+function logout(locked = false) {
+  if(closing)return;closing=true;
+  setAuthScreen(false); state.user=null;
+  for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close();
+  if(locked===true)sessionStorage.setItem('fm8_locked','1');
+  endSession(); location.reload();
 }
-window.addEventListener("auth:expired", logout);
+window.addEventListener("auth:expired", () => logout(true));
 qsa(".auth-tab").forEach(button => button.addEventListener("click", () => {
   qsa(".auth-tab").forEach(x => x.classList.toggle("active", x === button));
   qs("#login-form").classList.toggle("hidden", button.dataset.authTab !== "login");
@@ -38,24 +44,25 @@ qsa(".auth-tab").forEach(button => button.addEventListener("click", () => {
 }));
 qs("#login-form").addEventListener("submit", async event => {
   event.preventDefault(); const button = qs("button[type=submit]", event.currentTarget); setBusy(button, true);
-  try { const result = await post("/api/auth/login", formJSON(event.currentTarget)); authStore.token = result.access_token; await enterApp(result.user); }
+  try { const result = await post("/api/auth/login", {...formJSON(event.currentTarget),...loginOptions()}); authStore.accept(result); await enterApp(result.user); }
   catch (error) { fail(error); } finally { setBusy(button, false); }
 });
 qs("#register-form").addEventListener("submit", async event => {
   event.preventDefault(); const button = qs("button[type=submit]", event.currentTarget); setBusy(button, true);
-  try { const result = await post("/api/auth/register", formJSON(event.currentTarget)); authStore.token = result.access_token; await enterApp(result.user); toast("Tạo tài khoản thành công"); }
+  try { const result = await post("/api/auth/register", {...formJSON(event.currentTarget),...loginOptions()}); authStore.accept(result); await enterApp(result.user); toast("Tạo tài khoản thành công"); }
   catch (error) { fail(error); } finally { setBusy(button, false); }
 });
 qs("#demo-login").addEventListener("click", async () => {
-  try { const result = await post("/api/auth/login", { email: "demo@example.com", password: "Demo@123" }); authStore.token = result.access_token; await enterApp(result.user); }
+  try { const result = await post("/api/auth/login", { email: "demo@example.com", password: "Demo@123",...loginOptions() }); authStore.accept(result); await enterApp(result.user); }
   catch (error) { fail(new Error("Chưa có dữ liệu demo. Hãy chạy: python seed.py")); }
 });
-qs("#logout-btn").addEventListener("click", logout);
+qs("#logout-btn").addEventListener("click", () => logout());
 async function enterApp(user) {
   state.user = user; applyTheme(); setAuthScreen(true);
   qs("#user-name").textContent = user.full_name; qs("#user-email").textContent = user.email;
   qs("#user-avatar").textContent = user.full_name.trim()[0].toUpperCase();
-  await loadGroups(); await loadCashflow();
+  sessionStorage.removeItem("fm8_locked"); qs("#login-form").reset(); qs("#register-form").reset();
+  await loadGroups(); await loadCashflow(); loadAvatar().catch(()=>{});
 }
 async function loadGroups() {
   state.groups = await get("/api/groups"); state.memberCache = {};
@@ -256,8 +263,8 @@ function openGoalModal(item=null){
   const form=qs("#goal-form"),target=bindThousandsInput(form,"target_amount"),saved=bindThousandsInput(form,"saved_amount",{allowZero:true});
   form.addEventListener("submit",async e=>{e.preventDefault();const data=formJSON(form);try{data.target_amount=target.read();data.saved_amount=saved.read()}catch(x){fail(x);return}try{item?await patch(`/api/goals/${item.id}`,data):await post("/api/goals",data);closeModal();await loadGoals();toast("Đã lưu mục tiêu") }catch(x){fail(x)}});
 }
-qs("#preferences-form").addEventListener("submit",async e=>{e.preventDefault();try{state.user=await patch("/api/settings/preferences",formJSON(e.currentTarget));applyTheme();toast("Đã lưu tùy chọn") }catch(x){fail(x)}});qs("#password-form").addEventListener("submit",async e=>{e.preventDefault();try{await post("/api/settings/change-password",formJSON(e.currentTarget));e.currentTarget.reset();toast("Đổi mật khẩu thành công") }catch(x){fail(x)}});qs("#create-group-btn").addEventListener("click",openGroupModal);qs("#quick-create-group-btn").addEventListener("click",openGroupModal);qs("#group-search-btn").addEventListener("click",searchGroups);qs("#group-search-input").addEventListener("keydown",e=>{if(e.key==="Enter")searchGroups()});
-async function loadSettings(){await loadGroups();qs('[name="currency"]',qs("#preferences-form")).value=state.user.currency;qs('[name="theme"]',qs("#preferences-form")).value=state.user.theme;const logs=await get("/api/reports/logs?limit=80");qs("#audit-log-list").innerHTML=logs.map(x=>`<div class="timeline-item"><b>${escapeHTML(x.detail)}</b><small>${new Date(x.created_at).toLocaleString("vi-VN")}</small></div>`).join("")||'<div class="empty">Chưa có hoạt động</div>';renderGroupAdmin()}
+qs("#preferences-form").addEventListener("submit",async e=>{e.preventDefault();try{state.user=await patch("/api/settings/preferences",formJSON(e.currentTarget));applyTheme();toast("Đã lưu tùy chọn") }catch(x){fail(x)}});qs("#password-form").addEventListener("submit",async e=>{e.preventDefault();try{const form=e.currentTarget;await post("/api/settings/change-password",formJSON(form));form.reset();alert("Đổi mật khẩu thành công. Vui lòng đăng nhập lại.");logout() }catch(x){fail(x)}});qs("#create-group-btn").addEventListener("click",openGroupModal);qs("#quick-create-group-btn").addEventListener("click",openGroupModal);qs("#group-search-btn").addEventListener("click",searchGroups);qs("#group-search-input").addEventListener("keydown",e=>{if(e.key==="Enter")searchGroups()});
+async function loadSettings(){loadSecurity().catch(fail);await loadGroups();qs('[name="currency"]',qs("#preferences-form")).value=state.user.currency;qs('[name="theme"]',qs("#preferences-form")).value=state.user.theme;const logs=await get("/api/reports/logs?limit=80");qs("#audit-log-list").innerHTML=logs.map(x=>`<div class="timeline-item"><b>${escapeHTML(x.detail)}</b><small>${new Date(x.created_at).toLocaleString("vi-VN")}</small></div>`).join("")||'<div class="empty">Chưa có hoạt động</div>';renderGroupAdmin()}
 function renderGroupAdmin(){qs("#group-admin-list").innerHTML=state.groups.map(g=>`<details class="group-panel" data-group-panel="${g.id}"><summary>${escapeHTML(g.name)} · <span class="code-pill">${g.join_code}</span> · ${g.member_count} thành viên</summary><div class="group-panel__body"><div class="empty">Mở nhóm để tải thành viên...</div></div></details>`).join("")||'<div class="empty"><strong>Bạn chưa tham gia nhóm nào</strong>Tạo nhóm hoặc tìm kiếm để tham gia.</div>';qsa("[data-group-panel]").forEach(d=>d.addEventListener("toggle",()=>{if(d.open)loadGroupPanel(Number(d.dataset.groupPanel),d).catch(fail)}))}
 async function loadGroupPanel(id,details){const group=state.groups.find(x=>x.id===id),isLeader=group.role==="leader";const [members,requests,logs]=await Promise.all([get(`/api/groups/${id}/members`),isLeader?get(`/api/groups/${id}/join-requests`):Promise.resolve([]),get(`/api/reports/logs?group_id=${id}&limit=30`)]);details.querySelector(".group-panel__body").innerHTML=`${requests.length?`<h4>Yêu cầu chờ duyệt</h4>${requests.map(r=>`<div class="request-row"><span><b>${escapeHTML(r.full_name)}</b><small>${escapeHTML(r.email)}</small></span><span><button class="btn btn--soft btn--small" data-review="${r.id}" data-action="approve">Duyệt</button> <button class="btn btn--danger btn--small" data-review="${r.id}" data-action="reject">Từ chối</button></span></div>`).join("")}`:""}${isLeader?`<h4>Thêm thành viên</h4><form class="group-search" data-add-member-form><input name="email" type="email" required placeholder="Email tài khoản đã đăng ký"><button class="btn btn--soft">＋ Thêm vào nhóm</button></form>`:""}<h4>Thành viên</h4>${members.map(m=>`<div class="member-row"><span><b>${escapeHTML(m.full_name)}</b><small>${escapeHTML(m.email)} · ${m.role==="leader"?"Trưởng nhóm":"Thành viên"}</small></span>${isLeader&&m.user_id!==state.user.id?`<span><button class="btn btn--soft btn--small" data-promote="${m.user_id}" data-role="${m.role==="leader"?"member":"leader"}">${m.role==="leader"?"Hạ quyền":"Cấp trưởng nhóm"}</button> <button class="btn btn--danger btn--small" data-remove-member="${m.user_id}">Xóa</button></span>`:""}</div>`).join("")}<h4>Nhật ký nhóm</h4><div class="timeline">${logs.slice(0,10).map(x=>`<div class="timeline-item"><b>${escapeHTML(x.actor_name)}: ${escapeHTML(x.detail)}</b><small>${new Date(x.created_at).toLocaleString("vi-VN")}</small></div>`).join("")||'<div class="empty">Chưa có hoạt động</div>'}</div>`;qs("[data-add-member-form]",details)?.addEventListener("submit",async e=>{e.preventDefault();const form=e.currentTarget,btn=qs("button",form);setBusy(btn,true);try{const added=await post(`/api/groups/${id}/members`,formJSON(form));await loadGroups();await loadGroupPanel(id,details);toast(`Đã thêm ${added.full_name} vào nhóm`)}catch(x){fail(x)}finally{setBusy(btn,false)}});qsa("[data-review]",details).forEach(b=>b.addEventListener("click",async()=>{try{await api(`/api/groups/${id}/join-requests/${b.dataset.review}?action=${b.dataset.action}`,{method:"PATCH"});await loadGroups();await loadGroupPanel(id,details);toast("Đã xử lý yêu cầu") }catch(e){fail(e)}}));qsa("[data-promote]",details).forEach(b=>b.addEventListener("click",async()=>{try{await api(`/api/groups/${id}/members/${b.dataset.promote}/role?role=${b.dataset.role}`,{method:"PATCH"});await loadGroups();await loadGroupPanel(id,details)}catch(e){fail(e)}}));qsa("[data-remove-member]",details).forEach(b=>b.addEventListener("click",async()=>{if(!confirm("Xóa thành viên khỏi nhóm?"))return;try{await del(`/api/groups/${id}/members/${b.dataset.removeMember}`);await loadGroups();renderGroupAdmin()}catch(e){fail(e)}}))}
 async function searchGroups(){const q=qs("#group-search-input").value.trim();if(!q)return;try{const rows=await get(`/api/groups/search?q=${encodeURIComponent(q)}`);qs("#group-search-results").innerHTML=rows.map(g=>`<div class="search-result"><span><b>${escapeHTML(g.name)}</b><small>${escapeHTML(g.description||"Không có mô tả")} · Mã ${g.join_code} · ${g.member_count} thành viên</small></span>${g.role?'<span class="status">Đã tham gia</span>':`<button class="btn btn--soft btn--small" data-join-group="${g.id}">Xin tham gia</button>`}</div>`).join("")||'<div class="empty">Không tìm thấy nhóm phù hợp</div>';qsa("[data-join-group]").forEach(b=>b.addEventListener("click",async()=>{try{await post(`/api/groups/${b.dataset.joinGroup}/join-requests`,{});toast("Đã gửi yêu cầu tham gia");b.disabled=true;b.textContent="Đang chờ duyệt"}catch(e){fail(e)}}))}catch(e){fail(e)}}
@@ -294,4 +301,6 @@ async function loadCashStats(){
 function readCash(input){const raw=input.value.trim().replace(",",".");if(raw==="0")return 0;return parseThousandsInput(input.value)}
 qs("#cash-stat-form").addEventListener("submit",async e=>{e.preventDefault();const form=e.currentTarget,btn=qs("button[type=submit]",form),entries=[];try{for(const input of qsa("[data-user-id]",form)){if(input.disabled||!input.value.trim())continue;entries.push({user_id:Number(input.dataset.userId),amount:readCash(input)})}}catch(x){fail(x);return}if(!entries.length){fail(new Error("Hãy nhập số tiền cho ít nhất một người"));return}setBusy(btn,true);try{await post("/api/cash/snapshots",{snapshot_date:form.snapshot_date.value,note:form.note.value||null,group_id:Number(form.dataset.groupId)||null,entries});qsa("[data-user-id]",form).forEach(i=>i.value="");await loadCashStats();toast("Đã lưu thống kê. Tab Nguồn tiền đã được cập nhật.")}catch(x){fail(x)}finally{setBusy(btn,false)}});
 const modal=qs("#modal");function openModal(eyebrow,title,body){qs("#modal-eyebrow").textContent=eyebrow;qs("#modal-title").textContent=title;qs("#modal-body").innerHTML=body;modal.showModal();qsa("[data-close-modal]",modal).forEach(b=>b.addEventListener("click",closeModal))}function closeModal(){if(modal.open)modal.close();qs("#modal-body").innerHTML=""}modal.addEventListener("click",e=>{if(e.target===modal)closeModal()});modal.addEventListener("cancel",()=>setTimeout(()=>{qs("#modal-body").innerHTML=""},0));
-(async function boot(){if(!authStore.token)return;try{const user=await get("/api/auth/me");await enterApp(user)}catch(error){ if (!authStore.token) logout(); else fail(error); }})();
+setupSecurity({enterApp,logout,toast,fail});
+if(sessionStorage.getItem('fm8_locked'))qs('#lock-notice').classList.remove('hidden');
+(async function boot(){if(!authStore.session)return;try{const user=await restore();await enterApp(user||await get('/api/auth/me'));}catch(error){if(error.status===401){if(authStore.session)logout(true);else qs('#lock-notice').classList.remove('hidden');}else fail(error);}})();

@@ -30,7 +30,7 @@ class Record:
 
 class User(Record):
     collection = 'users'
-    defaults = {'created_at': now, 'updated_at': now, 'email': None, 'full_name': None, 'password_hash': None, 'currency': 'VND', 'theme': 'light', 'is_active': True}
+    defaults = {'created_at': now, 'updated_at': now, 'email': None, 'full_name': None, 'password_hash': None, 'currency': 'VND', 'theme': 'light', 'is_active': True, 'auth_epoch': 0}
     date_fields = ()
     datetime_fields = ('created_at', 'updated_at')
     relations = {}

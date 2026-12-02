@@ -10,8 +10,10 @@ if (url.protocol !== 'https:' || url.username || url.password || url.search || u
 const dist = path.join(root,'dist');
 await rm(dist,{recursive:true,force:true});
 await mkdir(dist,{recursive:true});
-for (const file of ['index.html','assets','_headers','.nojekyll','manifest.webmanifest','sw.js','offline.html']) await cp(path.join(root,file),path.join(dist,file),{recursive:true});
+for (const file of ['index.html','assets','_headers','.nojekyll','manifest.webmanifest','sw.js','offline.html','version.json']) await cp(path.join(root,file),path.join(dist,file),{recursive:true});
 await writeFile(path.join(dist,'assets/js/config.js'),`export const API_URL = ${JSON.stringify(url.origin)};\n`);
+const headerFile=path.join(dist,'_headers');
+await writeFile(headerFile,(await readFile(headerFile,'utf8')).replace('__API_ORIGIN__',url.origin));
 // Hash the published assets including the configured API origin, so every release updates the SW.
 const hash = createHash('sha256');
 async function hashTree(dir) {
@@ -23,7 +25,9 @@ async function hashTree(dir) {
 }
 await hashTree(dist);
 const revision = hash.digest('hex').slice(0,20);
-const sw = path.join(dist,'sw.js');
-await writeFile(sw,(await readFile(sw,'utf8')).replace('__BUILD_REVISION__',revision));
+for (const rel of ['sw.js','assets/js/pwa.js','version.json']) {
+  const file=path.join(dist,rel);
+  await writeFile(file,(await readFile(file,'utf8')).replaceAll('__BUILD_REVISION__',revision));
+}
 console.log('PWA build revision:',revision);
 console.log('Static frontend built in dist/ with API_URL:',url.origin);

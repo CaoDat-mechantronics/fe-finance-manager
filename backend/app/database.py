@@ -155,8 +155,11 @@ def atomic(fn):
         def run(session):
             call=dict(bound.arguments); call['db']=session
             if 'current_user' in call:
+                from .sessions import LoginSession, active
+                sid=call['current_user']._session_id
                 user=session.get(User,call['current_user'].id)
-                if not user or not user.is_active: raise HTTPException(401,'Phiên đăng nhập không hợp lệ')
+                if not active(session.get(LoginSession,sid),user): raise HTTPException(401,'Phiên đăng nhập không hợp lệ')
+                user._session_id=sid
                 call['current_user']=user
             result=fn(**call)
             # Materialize response-model relationships before transaction writes.

@@ -1,6 +1,6 @@
 // Network-only for app/API requests, offline fallback for same-origin navigation.
 // The cloud build replaces the revision with a content hash of all published files.
-const CACHE = 'family-money-offline-1.0.7-__BUILD_REVISION__';
+const CACHE = 'family-money-offline-1.0.8-__BUILD_REVISION__';
 const OFFLINE = '/offline.html';
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.add(new Request(OFFLINE, { cache: 'reload' }))));

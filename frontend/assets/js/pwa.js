@@ -21,14 +21,29 @@ for (const button of installButtons) button.addEventListener('click', async () =
 });
 function syncNetwork() { $('pwa-network').classList.toggle('hidden', navigator.onLine); }
 window.addEventListener('offline', syncNetwork); window.addEventListener('online', syncNetwork); syncNetwork();
-let registration; let reloadRequested = false;
-function showUpdate() { $('pwa-update').classList.remove('hidden'); }
+const CURRENT_VERSION='1.0.8', CURRENT_REVISION='__BUILD_REVISION__';
+let registration; let reloadRequested = false; let latest=null;
+function showUpdate() {
+  $('update-version').textContent=latest ? `Phiên bản mới nhất: v${latest.version}` : 'Có bản build mới';
+  $('update-notes').textContent=latest?.notes?.length ? latest.notes.slice(0,6).join(' · ') : 'Lưu các thay đổi trước khi tải lại.';
+  $('pwa-update').classList.remove('hidden');
+}
+async function fetchRelease(){
+  const res=await fetch('/version.json',{cache:'no-store'}); if(!res.ok)throw Error('Không đọc được phiên bản');
+  const release=await res.json();if(typeof release.version!=='string'||typeof release.revision!=='string'||!Array.isArray(release.notes))throw Error('Thông tin phiên bản không hợp lệ');
+  latest=release;const changed=release.version!==CURRENT_VERSION||release.revision!==CURRENT_REVISION;
+  $('release-status').textContent=`Hiện tại: v${CURRENT_VERSION} · Mới nhất: v${release.version}`;
+  $('release-notes').textContent=release.notes.filter(n=>typeof n==='string').slice(0,6).join(' · ');
+  if(changed)showUpdate();return changed;
+}
 function notice(text) { const n = document.createElement('div'); n.className = 'toast'; n.textContent = text; $('toast-root').append(n); setTimeout(() => n.remove(), 4000); }
 function watch(worker) { worker?.addEventListener('statechange', () => { if (worker.state === 'installed' && navigator.serviceWorker.controller) showUpdate(); }); }
 async function checkUpdate(manual = false) {
-  if (!registration || !navigator.onLine) { if (manual) notice('Chưa thể kiểm tra cập nhật. Hãy kiểm tra kết nối.'); return; }
-  try { await registration.update(); if (registration.waiting) showUpdate(); else if (manual) notice('Đã kiểm tra. Nếu có bản mới, ứng dụng sẽ thông báo.'); }
-  catch { if (manual) notice('Không thể kiểm tra cập nhật. Vui lòng thử lại.'); }
+  if (!navigator.onLine) { if (manual) notice('Chưa thể kiểm tra cập nhật. Hãy kiểm tra kết nối.'); return; }
+  let changed=false, success=false;
+  try { changed=await fetchRelease();success=true; } catch { /* old deploy or offline */ }
+  try { if(registration){await registration.update();success=true;if(registration.waiting){showUpdate();changed=true;}} } catch { /* metadata can still indicate new version */ }
+  if(manual&&!changed)notice(success?'Đã kiểm tra. Nếu có bản mới, ứng dụng sẽ thông báo.':'Không thể kiểm tra cập nhật. Vui lòng thử lại.');
 }
 $('pwa-check-update').addEventListener('click', () => checkUpdate(true));
 $('pwa-update-dismiss').addEventListener('click', () => $('pwa-update').classList.add('hidden'));
@@ -44,8 +59,10 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
     registration = reg; if (reg.waiting && navigator.serviceWorker.controller) showUpdate(); watch(reg.installing);
     reg.addEventListener('updatefound', () => watch(reg.installing));
     checkUpdate();
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
-    window.addEventListener('online', () => checkUpdate());
-    setInterval(() => { if (document.visibilityState === 'visible') checkUpdate(); }, 30 * 60 * 1000);
   }).catch(() => { /* Normal web access works even if SW registration fails. */ });
 }
+
+checkUpdate();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate();});
+window.addEventListener('online',()=>checkUpdate());
+setInterval(()=>{if(!document.hidden)checkUpdate();},30*60*1000);

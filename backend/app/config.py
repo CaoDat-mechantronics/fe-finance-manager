@@ -4,7 +4,10 @@ class Settings(BaseSettings):
     app_name: str = 'Family Money API'
     secret_key: str = 'local-only-change-me-before-production'
     algorithm: str = 'HS256'
-    access_token_expire_minutes: int = 60*24*7
+    access_token_expire_minutes: int = 10
+    session_idle_seconds: int = 360
+    webauthn_rp_id: str = ""
+    webauthn_origin: str = ""
     database_backend: str = 'firestore'
     firebase_project_id: str = ''
     firebase_service_account_json: str = ''

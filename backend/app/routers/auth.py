@@ -3,6 +3,7 @@ from ..database import get_db, Session, atomic
 from ..models import Category, User
 from ..schemas import Token, UserCreate, UserLogin, UserOut
 from ..security import create_access_token, get_current_user, hash_password, verify_password
+from ..sessions import issue
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
 DEFAULT_CATEGORIES = [
     ("Lương", "income", "#16a34a", "💼"),
@@ -29,13 +30,14 @@ def register(payload: UserCreate, db: Session = Depends(get_db)):
         db.add(Category(name=name, kind=kind, color=color, icon=icon, owner_id=user.id))
     db.commit()
     db.refresh(user)
-    return Token(access_token=create_access_token(user.id), user=UserOut.model_validate(user))
+    return issue(db,user,payload.remember,payload.device_label)
 @router.post("/login", response_model=Token)
+@atomic
 def login(payload: UserLogin, db: Session = Depends(get_db)):
     user = db.first(User, email=payload.email.lower().strip())
     if not user or not user.is_active or not verify_password(payload.password, user.password_hash):
         raise HTTPException(status_code=401, detail="Email hoặc mật khẩu không đúng")
-    return Token(access_token=create_access_token(user.id), user=UserOut.model_validate(user))
+    return issue(db,user,payload.remember,payload.device_label)
 @router.get("/me", response_model=UserOut)
 def me(current_user: User = Depends(get_current_user)):
     return current_user

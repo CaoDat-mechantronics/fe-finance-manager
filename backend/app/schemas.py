@@ -3,10 +3,14 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 class ORMModel(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 class UserCreate(BaseModel):
+    remember: bool = False
+    device_label: str = Field(default="", max_length=150)
     email: EmailStr
     full_name: str = Field(min_length=2, max_length=120)
     password: str = Field(min_length=8, max_length=128)
 class UserLogin(BaseModel):
+    remember: bool = False
+    device_label: str = Field(default="", max_length=150)
     email: EmailStr
     password: str
 class UserOut(ORMModel):
@@ -19,6 +23,11 @@ class Token(BaseModel):
     access_token: str
     token_type: str = "bearer"
     user: UserOut
+    refresh_token: str
+    session_id: str
+    remember: bool
+    expires_at: int
+    idle_seconds: int
 class GroupCreate(BaseModel):
     name: str = Field(min_length=2, max_length=120)
     description: str | None = None

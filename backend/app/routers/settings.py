@@ -24,5 +24,6 @@ def change_password(payload: PasswordChange, db: Session = Depends(get_db), curr
     if not verify_password(payload.current_password, current_user.password_hash):
         raise HTTPException(400, "Mật khẩu hiện tại không đúng")
     current_user.password_hash = hash_password(payload.new_password)
+    current_user.auth_epoch += 1
     db.commit()
     return {"message": "Đổi mật khẩu thành công"}

@@ -22,9 +22,9 @@ def verify_password(plain_password: str, password_hash: str) -> bool:
         return pwd_context.verify(password_hash, plain_password)
     except (VerificationError, InvalidHashError, ValueError):
         return False
-def create_access_token(user_id: int) -> str:
-    expires = datetime.now(timezone.utc) + timedelta(minutes=settings.access_token_expire_minutes)
-    return jwt.encode({"sub": str(user_id), "exp": expires}, settings.secret_key, algorithm=settings.algorithm)
+def create_access_token(user_id: int, session_id: str) -> str:
+    expires = datetime.now(timezone.utc) + timedelta(minutes=max(1, min(15, settings.access_token_expire_minutes)))
+    return jwt.encode({"sub": str(user_id), "sid": session_id, "exp": expires, "typ": "access"}, settings.secret_key, algorithm=settings.algorithm)
 def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)) -> User:
     credentials_error = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
@@ -34,9 +34,13 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
     try:
         payload = jwt.decode(token, settings.secret_key, algorithms=[settings.algorithm])
         user_id = int(payload.get("sub"))
+        sid = payload.get("sid")
+        if payload.get("typ") != "access" or not isinstance(sid,str): raise ValueError()
     except (JWTError, TypeError, ValueError):
         raise credentials_error
     user = db.get(User, user_id)
-    if not user or not user.is_active:
+    from .sessions import LoginSession, active
+    if not active(db.get(LoginSession,sid),user):
         raise credentials_error
+    user._session_id = sid
     return user

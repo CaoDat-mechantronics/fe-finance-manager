@@ -17,7 +17,7 @@ def add_tx(client, headers, kind, amount, group_id=None, day=None):
     assert response.status_code == 201, response.text
 def test_version():
     with TestClient(app) as client:
-        assert client.get("/").json()["version"] == "1.0.6"
+        assert client.get("/").json()["version"] == "1.0.8"
 def test_personal_cash_follows_snapshot_expense_and_saving_settlement():
     with TestClient(app) as client:
         me = register(client, "v105_personal@example.com", "Cá Nhân")

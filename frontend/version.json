@@ -1,0 +1,5 @@
+{
+  "version": "1.0.8",
+  "revision": "__BUILD_REVISION__",
+  "notes": ["Đăng nhập Passkey bằng xác thực hệ điều hành", "Phiên đăng nhập có thể thu hồi, tự khóa khi không sử dụng", "Ảnh đại diện cá nhân và quản lý thiết bị", "Thông báo cập nhật kèm nội dung phiên bản"]
+}

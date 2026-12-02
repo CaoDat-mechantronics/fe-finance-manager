@@ -1,3 +1,9 @@
+# Family Money v1.0.8 – Security Update
+
+**Triển khai v1.0.8: đọc [SECURITY_GUIDE.md](SECURITY_GUIDE.md) trước.** Phần README bên dưới mô tả bản v1.0.6/1.0.7 và các nghiệp vụ vẫn được giữ nguyên; cấu hình xác thực và phiên đăng nhập đã được thay thế ở v1.0.8.
+
+> **Nâng cấp frontend v1.0.7 PWA:** xem [PWA_GUIDE.md](PWA_GUIDE.md). Backend/API vẫn là v1.0.6 Firebase Local Secrets, không thay đổi.
+
 # Family Money v1.0.6 — Firebase Cloud Firestore
 
 Chuyển đổi từ bản v1.0.5: frontend HTML/CSS/JS giữ nguyên, FastAPI/JWT giữ API cũ, lưu trữ Firestore thay cho SQLite. Mã nguồn này không cần persistent disk Render. ID số vẫn tương thích với frontend. Các tài khoản mới dùng Argon2; hash bcrypt cũ được hỗ trợ khi nhập dữ liệu.
