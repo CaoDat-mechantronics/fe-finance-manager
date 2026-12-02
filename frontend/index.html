@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f766e">
+  <meta name="description" content="Ứng dụng quản lý tài chính cá nhân và gia đình">
+  <title>Family Money</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body>
+  <div id="toast-root" class="toast-root" aria-live="polite"></div>
+  <main id="auth-screen" class="auth-screen">
+    <section class="auth-visual">
+      <div class="brand brand--light"><span class="brand__mark">₫</span><span>Family<br><b>Money</b></span></div>
+      <div class="auth-visual__content">
+        <span class="eyebrow">Tài chính rõ ràng · Gia đình an tâm</span>
+        <h1>Mỗi con số đều góp phần tạo nên tương lai.</h1>
+        <p>Theo dõi thu chi, tiết kiệm và mục tiêu của cá nhân hoặc cả gia đình trong một không gian minh bạch.</p>
+        <div class="visual-card">
+          <div><small>Số dư tháng này</small><strong>+12.450.000 ₫</strong></div>
+          <div class="mini-bars"><i style="height:35%"></i><i style="height:60%"></i><i style="height:45%"></i><i style="height:88%"></i><i style="height:70%"></i><i style="height:100%"></i></div>
+        </div>
+      </div>
+      <p class="auth-visual__footer">Quản lý tập trung · Phân quyền rõ ràng · Nhật ký minh bạch</p>
+    </section>
+    <section class="auth-panel">
+      <div class="auth-box">
+        <div class="mobile-brand brand"><span class="brand__mark">₫</span><span>Family <b>Money</b></span></div>
+        <div class="auth-tabs" role="tablist">
+          <button class="auth-tab active" data-auth-tab="login">Đăng nhập</button>
+          <button class="auth-tab" data-auth-tab="register">Tạo tài khoản</button>
+        </div>
+        <form id="login-form" class="stack">
+          <div><label>Email</label><input type="email" name="email" placeholder="ban@example.com" required autocomplete="email"></div>
+          <div><label>Mật khẩu</label><input type="password" name="password" placeholder="Tối thiểu 8 ký tự" required autocomplete="current-password"></div>
+          <button class="btn btn--primary btn--large" type="submit">Đăng nhập</button>
+          <button class="btn btn--ghost" type="button" id="demo-login">Dùng tài khoản demo</button>
+        </form>
+        <form id="register-form" class="stack hidden">
+          <div><label>Họ và tên</label><input type="text" name="full_name" placeholder="Nguyễn Văn An" minlength="2" required></div>
+          <div><label>Email</label><input type="email" name="email" placeholder="ban@example.com" required autocomplete="email"></div>
+          <div><label>Mật khẩu</label><input type="password" name="password" placeholder="Tối thiểu 8 ký tự" minlength="8" required autocomplete="new-password"></div>
+          <button class="btn btn--primary btn--large" type="submit">Tạo tài khoản</button>
+        </form>
+        <p class="auth-note">Dữ liệu chạy trên máy của bạn khi dùng cấu hình local.</p>
+      </div>
+    </section>
+  </main>
+  <div id="app-shell" class="app-shell hidden">
+    <aside class="sidebar">
+      <div class="brand"><span class="brand__mark">₫</span><span>Family<br><b>Money</b></span></div>
+      <nav class="main-nav" aria-label="Điều hướng chính">
+        <button class="nav-item active" data-view="manage"><span>▦</span>Quản lý chi tiêu</button>
+        <button class="nav-item" data-view="reports"><span>◫</span>Báo cáo tài chính</button>
+        <button class="nav-item" data-view="goals"><span>◎</span>Mục tiêu tài chính</button>
+        <button class="nav-item" data-view="settings"><span>⚙</span>Cài đặt</button>
+      </nav>
+      <div class="sidebar__tip"><span>💡</span><p><b>Mẹo nhỏ</b><br>Ghi chép mỗi ngày để báo cáo luôn chính xác.</p></div>
+      <button id="logout-btn" class="nav-item nav-item--logout"><span>↪</span>Đăng xuất</button>
+    </aside>
+    <header class="topbar">
+      <button id="menu-toggle" class="icon-btn" aria-label="Mở menu">☰</button>
+      <div><p class="eyebrow" id="header-eyebrow">TỔNG QUAN TÀI CHÍNH</p><h2 id="page-title">Quản lý chi tiêu</h2></div>
+      <div class="topbar__right">
+        <button class="icon-btn" id="refresh-btn" title="Làm mới">↻</button>
+        <div class="user-chip"><span id="user-avatar">A</span><div><b id="user-name">Người dùng</b><small id="user-email"></small></div></div>
+      </div>
+    </header>
+    <div id="sidebar-overlay" class="sidebar-overlay"></div>
+    <section class="content">
+      <div id="view-manage" class="view active">
+        <div class="scope-tabs segmented segmented--large">
+          <button class="active" data-scope="personal">Tài chính cá nhân</button>
+          <button data-scope="group">Tài chính theo nhóm</button>
+        </div>
+        <div id="group-picker-wrap" class="group-picker hidden"><label>Nhóm đang xem</label><select id="group-picker"></select><button id="quick-create-group-btn" class="btn btn--soft" type="button">＋ Thêm nhóm</button></div>
+        <div class="subtabs">
+          <button class="active" data-subview="cashflow">Thu · Chi</button>
+          <button data-subview="savings">Tiết kiệm</button>
+          <button data-subview="loans">Cho vay · Nợ</button>
+          <button data-subview="cash">Nguồn tiền</button>
+        </div>
+        <section id="subview-cashflow" class="subview active">
+          <div class="page-actions">
+            <div class="month-nav"><button id="prev-month" class="icon-btn">‹</button><h3 id="calendar-title">Tháng</h3><button id="next-month" class="icon-btn">›</button><button id="today-btn" class="btn btn--soft">Hôm nay</button></div>
+            <button id="add-transaction-btn" class="btn btn--primary">＋ Thêm giao dịch</button>
+          </div>
+          <div class="summary-grid summary-grid--3">
+            <article class="stat-card stat-card--income"><small>Tổng thu</small><strong id="month-income">0 ₫</strong><span>Trong tháng đã chọn</span></article>
+            <article class="stat-card stat-card--expense"><small>Tổng chi</small><strong id="month-expense">0 ₫</strong><span>Trong tháng đã chọn</span></article>
+            <article class="stat-card"><small>Chênh lệch</small><strong id="month-balance">0 ₫</strong><span>Thu trừ chi</span></article>
+          </div>
+          <div class="dashboard-grid">
+            <article class="card calendar-card">
+              <div class="weekday-row"><span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span></div>
+              <div id="calendar-grid" class="calendar-grid"></div>
+            </article>
+            <aside class="card insight-card">
+              <div class="card__header"><div><small>PHÂN BỔ CHI TIÊU</small><h3>Theo danh mục</h3></div><span class="pill">Tháng</span></div>
+              <div id="category-donut" class="donut"><div><strong>0 ₫</strong><small>Tổng chi</small></div></div>
+              <div id="category-legend" class="legend-list"></div>
+            </aside>
+          </div>
+          <article class="card">
+            <div class="card__header"><div><small>GIAO DỊCH</small><h3 id="transaction-list-title">Gần đây trong tháng</h3></div><button id="clear-date-filter" class="btn btn--ghost btn--small hidden">Bỏ lọc ngày</button></div>
+            <div id="transaction-list" class="transaction-list"></div>
+          </article>
+        </section>
+        <section id="subview-savings" class="subview">
+          <div class="page-actions"><div><p class="eyebrow">TÍCH LŨY BỀN VỮNG</p><h3>Các khoản tiết kiệm</h3></div><button id="add-saving-btn" class="btn btn--primary">＋ Thêm khoản tiết kiệm</button></div>
+          <div class="summary-grid summary-grid--2"><article class="stat-card stat-card--saving"><small>Tổng đang tiết kiệm</small><strong id="saving-total">0 ₫</strong><span>Các khoản đang hoạt động</span></article><article class="stat-card"><small>Số khoản</small><strong id="saving-count">0</strong><span>Đang hoạt động / đã đóng</span></article></div>
+          <article id="saving-member-card" class="card member-summary hidden"><div class="card__header"><div><small>THEO NGƯỜI QUẢN LÝ</small><h3>Tiết kiệm của từng thành viên</h3></div></div><div id="saving-member-summary" class="member-table"></div></article>
+          <div id="saving-list" class="card-grid"></div>
+        </section>
+        <section id="subview-loans" class="subview">
+          <div class="page-actions"><div><p class="eyebrow">CÔNG NỢ</p><h3>Cho vay và khoản nợ</h3></div><button id="add-loan-btn" class="btn btn--primary">＋ Thêm khoản</button></div>
+          <div class="summary-grid summary-grid--2"><button id="show-lent" class="stat-card stat-card--income stat-card--button"><small>Tổng cho vay</small><strong id="lent-total">0 ₫</strong><span>Nhấn để lọc danh sách</span></button><button id="show-debt" class="stat-card stat-card--expense stat-card--button"><small>Tổng khoản nợ</small><strong id="debt-total">0 ₫</strong><span>Nhấn để lọc danh sách</span></button></div>
+          <article id="loan-member-card" class="card member-summary hidden"><div class="card__header"><div><small>THEO THÀNH VIÊN</small><h3>Cho vay · Nợ của từng thành viên</h3></div></div><div id="loan-member-summary" class="member-table"></div></article>
+          <div class="segmented loan-filter"><button class="active" data-loan-filter="all">Tất cả</button><button data-loan-filter="lent">Cho vay</button><button data-loan-filter="debt">Khoản nợ</button></div>
+          <div id="loan-list" class="card-grid"></div>
+        </section>
+        <section id="subview-cash" class="subview">
+          <div class="page-actions"><div><p class="eyebrow">NGUỒN TIỀN</p><h3 id="cash-title">Nguồn tiền hiện tại</h3></div><button id="go-cash-stat-btn" class="btn btn--soft">✎ Khai báo thống kê</button></div>
+          <div class="summary-grid summary-grid--3">
+            <article class="stat-card stat-card--saving"><small id="cash-total-label">Tiền đang có</small><strong id="cash-total">0 ₫</strong><span id="cash-total-note">Tính từ lần thống kê gần nhất</span></article>
+            <article class="stat-card"><small>Tiết kiệm đang quản lý</small><strong id="cash-saving-total">0 ₫</strong><span>Các khoản đang hoạt động</span></article>
+            <article class="stat-card"><small>Cho vay · Nợ</small><strong id="cash-loan-total">0 ₫</strong><span id="cash-loan-note">Chưa tất toán</span></article>
+          </div>
+          <div id="cash-member-list" class="card-grid"></div>
+          <p class="cash-hint">Tiền đang có = số tiền khai báo ở lần thống kê gần nhất + thu − chi − tiền gửi tiết kiệm + tiền rút/tất toán tiết kiệm (tính từ ngày sau ngày thống kê đến hôm nay).</p>
+        </section>
+      </div>
+      <div id="view-reports" class="view">
+        <div class="page-actions"><div><p class="eyebrow">PHÂN TÍCH DÒNG TIỀN</p><h3>Báo cáo tài chính</h3></div><button id="export-report-btn" class="btn btn--soft">⇩ Xuất CSV</button></div>
+        <article class="card filter-card">
+          <div><label>Phạm vi</label><select id="report-scope"><option value="personal">Cá nhân</option></select></div>
+          <div><label>Thời gian</label><select id="report-period"><option value="month">Tháng này</option><option value="week">Tuần này</option><option value="year">Năm nay</option><option value="custom">Tùy chọn</option></select></div>
+          <div><label>Từ ngày</label><input id="report-from" type="date"></div>
+          <div><label>Đến ngày</label><input id="report-to" type="date"></div>
+          <button id="run-report-btn" class="btn btn--primary">Xem báo cáo</button>
+        </article>
+        <div class="summary-grid summary-grid--3"><article class="stat-card stat-card--income"><small>Tổng thu</small><strong id="report-income">0 ₫</strong></article><article class="stat-card stat-card--expense"><small>Tổng chi</small><strong id="report-expense">0 ₫</strong></article><article class="stat-card"><small>Dòng tiền ròng</small><strong id="report-balance">0 ₫</strong></article></div>
+        <div class="report-grid"><article class="card"><div class="card__header"><h3>Xu hướng thu · chi</h3></div><div id="trend-chart" class="bar-chart"></div></article><article class="card"><div class="card__header"><h3>Cơ cấu theo danh mục</h3></div><div id="report-categories" class="rank-list"></div></article></div>
+        <article id="member-report-card" class="card hidden"><div class="card__header"><h3>Thu · chi theo thành viên</h3></div><div id="member-report" class="rank-list"></div></article>
+        <article id="cash-stat-card" class="card cash-stat-card">
+          <div class="card__header"><div><small>THỐNG KÊ</small><h3>Khai báo số tiền đang có</h3></div><span id="cash-stat-scope" class="code-pill">Cá nhân</span></div>
+          <form id="cash-stat-form">
+            <div class="form-grid"><div><label>Ngày thống kê</label><input name="snapshot_date" type="date" required></div><div><label>Ghi chú</label><input name="note" placeholder="Ví dụ: kiểm tiền cuối tháng"></div></div>
+            <div id="cash-stat-entries" class="cash-stat-entries"></div>
+            <div class="form-actions"><button class="btn btn--primary" type="submit">Lưu thống kê</button></div>
+          </form>
+          <h4>Lịch sử thống kê</h4>
+          <div id="cash-stat-history" class="member-table"></div>
+        </article>
+      </div>
+      <div id="view-goals" class="view">
+        <div class="page-actions"><div><p class="eyebrow">KẾ HOẠCH TƯƠNG LAI</p><h3>Mục tiêu tài chính</h3></div><button id="add-goal-btn" class="btn btn--primary">＋ Thêm mục tiêu</button></div>
+        <div class="summary-grid summary-grid--2"><article class="stat-card"><small>Tổng chi phí dự kiến</small><strong id="goal-target-total">0 ₫</strong></article><article class="stat-card stat-card--saving"><small>Đã tích lũy</small><strong id="goal-saved-total">0 ₫</strong></article></div>
+        <div id="goal-list" class="goal-grid"></div>
+      </div>
+      <div id="view-settings" class="view">
+        <div class="page-actions"><div><p class="eyebrow">TÙY CHỈNH & CỘNG TÁC</p><h3>Cài đặt</h3></div></div>
+        <div class="settings-grid">
+          <article class="card"><div class="card__header"><div><small>TÀI KHOẢN</small><h3>Tùy chọn ứng dụng</h3></div></div><form id="preferences-form" class="stack"><div><label>Đơn vị tiền</label><select name="currency"><option>VND</option><option>USD</option><option>EUR</option></select></div><div><label>Giao diện</label><select name="theme"><option value="light">Sáng</option><option value="dark">Tối</option><option value="system">Theo hệ thống</option></select></div><button class="btn btn--primary">Lưu tùy chọn</button></form></article>
+          <article class="card"><div class="card__header"><div><small>BẢO MẬT</small><h3>Đổi mật khẩu</h3></div></div><form id="password-form" class="stack"><div><label>Mật khẩu hiện tại</label><input name="current_password" type="password" required></div><div><label>Mật khẩu mới</label><input name="new_password" type="password" minlength="8" required></div><button class="btn btn--primary">Đổi mật khẩu</button></form></article>
+        </div>
+        <article class="card group-admin"><div class="card__header"><div><small>NHÓM GIA ĐÌNH</small><h3>Quản lý nhóm</h3></div><button id="create-group-btn" class="btn btn--primary">＋ Tạo nhóm</button></div><div class="group-search"><input id="group-search-input" placeholder="Tìm tên nhóm hoặc mã tham gia"><button id="group-search-btn" class="btn btn--soft">Tìm kiếm</button></div><div id="group-search-results" class="search-results"></div><div id="group-admin-list" class="group-admin-list"></div></article>
+        <article class="card"><div class="card__header"><div><small>MINH BẠCH</small><h3>Nhật ký hoạt động cá nhân</h3></div></div><div id="audit-log-list" class="timeline"></div></article>
+      </div>
+    </section>
+  </div>
+  <dialog id="modal" class="modal"><div class="modal__box"><div class="modal__header"><div><p class="eyebrow" id="modal-eyebrow">THÊM MỚI</p><h3 id="modal-title">Biểu mẫu</h3></div><button class="icon-btn" type="button" data-close-modal aria-label="Đóng">×</button></div><div id="modal-body"></div></div></dialog>
+  <script type="module" src="assets/js/app.js"></script>
+</body>
+</html>

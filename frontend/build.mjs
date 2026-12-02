@@ -1,0 +1,14 @@
+import { cp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+const root = path.dirname(fileURLToPath(import.meta.url));
+const raw = process.env.API_URL?.trim();
+if (!raw) throw new Error('Set API_URL to the HTTPS Render backend origin in Cloudflare Pages.');
+const url = new URL(raw);
+if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash || url.pathname !== '/') throw new Error('API_URL must be an HTTPS origin, e.g. https://family-money-api.onrender.com');
+const dist = path.join(root,'dist');
+await rm(dist,{recursive:true,force:true});
+await mkdir(dist,{recursive:true});
+for (const file of ['index.html','assets','_headers','.nojekyll']) await cp(path.join(root,file),path.join(dist,file),{recursive:true});
+await writeFile(path.join(dist,'assets/js/config.js'),`export const API_URL = ${JSON.stringify(url.origin)};\n`);
+console.log('Static frontend built in dist/ with API_URL:',url.origin);

@@ -1,0 +1,22 @@
+__pycache__/
+*.py[cod]
+.venv/
+.env
+*.db
+.pytest_cache/
+.DS_Store
+.vscode/
+.idea/
+frontend/dist/
+*.db-wal
+*.db-shm
+*service-account*.json
+*firebase-adminsdk*.json
+firebase-debug.log
+.env.*
+!.env.example
+
+# Never commit local Firebase credentials.
+/backend/secrets/*
+!/backend/secrets/.gitkeep
+secret.json
