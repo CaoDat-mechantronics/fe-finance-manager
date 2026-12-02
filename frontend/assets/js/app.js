@@ -20,13 +20,15 @@ function setBusy(button, busy, text = "Đang xử lý...") {
 function applyTheme(theme = state.user?.theme || "light") {
   const dark = theme === "dark" || (theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
   document.body.classList.toggle("dark", dark);
+  document.querySelector('meta[name="theme-color"]').content = dark ? "#10191d" : "#0f766e";
 }
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { if (state.user?.theme === "system") applyTheme(); });
 function setAuthScreen(authenticated) {
   qs("#auth-screen").classList.toggle("hidden", authenticated);
   qs("#app-shell").classList.toggle("hidden", !authenticated);
 }
 function logout() {
-  authStore.token = null; state.user = null; setAuthScreen(false); document.body.classList.remove("dark");
+  authStore.token = null; state.user = null; setAuthScreen(false); document.body.classList.remove("dark"); document.querySelector('meta[name="theme-color"]').content = "#0f766e";
 }
 window.addEventListener("auth:expired", logout);
 qsa(".auth-tab").forEach(button => button.addEventListener("click", () => {
@@ -70,9 +72,23 @@ qsa(".nav-item[data-view]").forEach(button => button.addEventListener("click", a
   qsa(".view").forEach(x => x.classList.toggle("active", x.id === `view-${view}`));
   qs("#header-eyebrow").textContent = viewMeta[view][0]; qs("#page-title").textContent = viewMeta[view][1];
   closeMobileMenu();
+  qsa("[data-mobile-view]").forEach(x => { if (x.dataset.mobileView === view) x.setAttribute("aria-current", "page"); else x.removeAttribute("aria-current"); });
+  if (matchMedia("(max-width: 820px)").matches) window.scrollTo(0, 0);
   try { if (view === "reports") await loadReport(); if (view === "goals") await loadGoals(); if (view === "settings") await loadSettings(); }
   catch (error) { fail(error); }
 }));
+qsa("[data-mobile-view]").forEach(button => button.addEventListener("click", () => {
+  qs(`.nav-item[data-view="${button.dataset.mobileView}"]`).click();
+}));
+qs("#mobile-add").addEventListener("click", async () => {
+  if (!state.user || qs("#modal").open || qs("#mobile-add").disabled) return;
+  if (state.scope === "group" && !state.groupId) { toast("Hãy tạo hoặc tham gia một nhóm trước", "error"); return; }
+  qs('.nav-item[data-view="manage"]').click();
+  qsa("[data-subview]").forEach(x => x.classList.toggle("active", x.dataset.subview === "cashflow"));
+  qsa(".subview").forEach(x => x.classList.toggle("active", x.id === "subview-cashflow"));
+  qs("#mobile-add").disabled = true;
+  try { await loadCashflow(); await openTransactionModal(null, todayISO()); } catch (error) { fail(error); } finally { qs("#mobile-add").disabled = false; }
+});
 qs("#menu-toggle").addEventListener("click", () => { qs(".sidebar").classList.add("open"); qs("#sidebar-overlay").classList.add("open"); });
 qs("#sidebar-overlay").addEventListener("click", closeMobileMenu);
 function closeMobileMenu() { qs(".sidebar").classList.remove("open"); qs("#sidebar-overlay").classList.remove("open"); }
@@ -117,9 +133,11 @@ function renderCalendar(days) {
   const start = new Date(year, month, 1 - startOffset), cells = [];
   for (let i = 0; i < 42; i++) {
     const day = new Date(start); day.setDate(start.getDate() + i); const iso = toISO(day), info = days[iso], balance = info?.balance || 0;
-    cells.push(`<button class="calendar-day ${day.getMonth() !== month ? "outside" : ""} ${iso === todayISO() ? "today" : ""} ${iso === state.selectedDate ? "selected" : ""}" data-date="${iso}"><span class="day-number">${day.getDate()}</span>${info ? `<span class="day-balance ${balance >= 0 ? "positive" : "negative"}">${formatDailyBalance(balance, currency())}</span>` : ""}</button>`);
+    cells.push(`<button class="calendar-day ${day.getMonth() !== month ? "outside" : ""} ${iso === todayISO() ? "today" : ""} ${iso === state.selectedDate ? "selected" : ""}" data-date="${iso}" aria-label="${formatDate(iso)}${info ? `, chênh lệch ${formatDailyBalance(balance, currency())}` : ""}" title="${info ? formatDailyBalance(balance, currency()) : formatDate(iso)}"><span class="day-number">${day.getDate()}</span>${info ? `<span class="day-balance ${balance >= 0 ? "positive" : "negative"}"><span class="daily-exact">${formatDailyBalance(balance, currency())}</span><span class="daily-mobile">${formatMoney(balance, currency(), true)}</span></span>` : ""}</button>`);
   }
   qs("#calendar-grid").innerHTML = cells.join("");
+  const selected = state.selectedDate;
+  qs("#mobile-day-detail").textContent = selected ? `${formatDate(selected)} · Chênh lệch: ${formatDailyBalance(days[selected]?.balance || 0, currency())}` : "Số tiền trên lịch được rút gọn. Chạm vào ngày để xem số chính xác và thêm giao dịch.";
   qsa(".calendar-day", qs("#calendar-grid")).forEach(button => button.addEventListener("click", () => {
     state.selectedDate = button.dataset.date; renderCalendar(days); renderTransactions(); openTransactionModal(null, state.selectedDate);
   }));
@@ -154,7 +172,7 @@ async function openTransactionModal(item = null, selectedDate = null) {
   deleteCategoryButton.addEventListener("click", async () => { const category = state.categories.find(c => c.id === Number(categorySelect.value)); if (!category || !confirm(`Xóa danh mục “${category.name}”?`)) return; try { await del(`/api/finance/categories/${category.id}`); state.categories = state.categories.filter(c => c.id !== category.id); fillCategories(); toast("Đã xóa danh mục"); } catch (error) { fail(error); } });
   form.addEventListener("submit", async event => { event.preventDefault(); const button = qs("button[type=submit]", form), data = formJSON(form); try { data.amount = parseThousandsInput(amountInput.value); } catch (error) { fail(error); amountInput.focus(); return; } if (!data.category_id) { fail(new Error("Hãy chọn hoặc tạo một danh mục")); return; } if (state.scope === "personal" && !qs("#sync-group")?.checked && !item) data.group_id = null; data.category_id = Number(data.category_id); setBusy(button, true); try { item ? await patch(`/api/finance/transactions/${item.id}`, data) : await post("/api/finance/transactions", data); closeModal(); await loadCashflow(); toast(item ? "Đã cập nhật giao dịch" : "Đã thêm giao dịch"); } catch (error) { fail(error); } finally { setBusy(button, false); } });
 }
-async function ensureCategories() { if (!state.categories.length) state.categories = await get(`/api/finance/categories?${scopeQuery()}`); }
+async function ensureCategories() { state.categories = await get(`/api/finance/categories?${scopeQuery()}`); }
 qs("#add-saving-btn").addEventListener("click", openSavingModal);
 async function loadSavings() {
   if (state.scope === "group" && !state.groupId) return; state.savings = await get(`/api/finance/savings?${scopeQuery()}`);
@@ -276,4 +294,4 @@ async function loadCashStats(){
 function readCash(input){const raw=input.value.trim().replace(",",".");if(raw==="0")return 0;return parseThousandsInput(input.value)}
 qs("#cash-stat-form").addEventListener("submit",async e=>{e.preventDefault();const form=e.currentTarget,btn=qs("button[type=submit]",form),entries=[];try{for(const input of qsa("[data-user-id]",form)){if(input.disabled||!input.value.trim())continue;entries.push({user_id:Number(input.dataset.userId),amount:readCash(input)})}}catch(x){fail(x);return}if(!entries.length){fail(new Error("Hãy nhập số tiền cho ít nhất một người"));return}setBusy(btn,true);try{await post("/api/cash/snapshots",{snapshot_date:form.snapshot_date.value,note:form.note.value||null,group_id:Number(form.dataset.groupId)||null,entries});qsa("[data-user-id]",form).forEach(i=>i.value="");await loadCashStats();toast("Đã lưu thống kê. Tab Nguồn tiền đã được cập nhật.")}catch(x){fail(x)}finally{setBusy(btn,false)}});
 const modal=qs("#modal");function openModal(eyebrow,title,body){qs("#modal-eyebrow").textContent=eyebrow;qs("#modal-title").textContent=title;qs("#modal-body").innerHTML=body;modal.showModal();qsa("[data-close-modal]",modal).forEach(b=>b.addEventListener("click",closeModal))}function closeModal(){if(modal.open)modal.close();qs("#modal-body").innerHTML=""}modal.addEventListener("click",e=>{if(e.target===modal)closeModal()});modal.addEventListener("cancel",()=>setTimeout(()=>{qs("#modal-body").innerHTML=""},0));
-(async function boot(){if(!authStore.token)return;try{const user=await get("/api/auth/me");await enterApp(user)}catch{logout()}})();
+(async function boot(){if(!authStore.token)return;try{const user=await get("/api/auth/me");await enterApp(user)}catch(error){ if (!authStore.token) logout(); else fail(error); }})();

@@ -7,7 +7,9 @@ export const authStore = {
 export async function api(path, options = {}) {
   const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
   if (authStore.token) headers.Authorization = `Bearer ${authStore.token}`;
-  const response = await fetch(`${API_URL}${path}`, { ...options, headers });
+  let response;
+  try { response = await fetch(`${API_URL}${path}`, { ...options, headers, cache: "no-store" }); }
+  catch (error) { throw new Error(navigator.onLine ? "Không thể kết nối máy chủ. Vui lòng thử lại." : "Mất kết nối Internet. Chưa thể xác nhận thao tác; kiểm tra lại dữ liệu khi có mạng.", { cause: error }); }
   if (response.status === 204) return null;
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {

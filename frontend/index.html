@@ -2,16 +2,24 @@
 <html lang="vi">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0f766e">
   <meta name="description" content="Ứng dụng quản lý tài chính cá nhân và gia đình">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="assets/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <title>Family Money</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/styles.css">
+  <link rel="stylesheet" href="assets/css/mobile.css">
 </head>
 <body>
+  <div id="pwa-network" class="pwa-network hidden" role="status">Mất kết nối Internet. Chưa thể đồng bộ dữ liệu.</div>
+  <div id="pwa-update" class="pwa-update hidden" role="status"><span>Có phiên bản mới. Lưu các thay đổi trước khi tải lại.</span><button type="button" id="pwa-update-btn" class="btn btn--primary">Cập nhật</button><button type="button" id="pwa-update-dismiss" class="btn btn--ghost">Để sau</button></div>
   <div id="toast-root" class="toast-root" aria-live="polite"></div>
   <main id="auth-screen" class="auth-screen">
     <section class="auth-visual">
@@ -46,7 +54,8 @@
           <div><label>Mật khẩu</label><input type="password" name="password" placeholder="Tối thiểu 8 ký tự" minlength="8" required autocomplete="new-password"></div>
           <button class="btn btn--primary btn--large" type="submit">Tạo tài khoản</button>
         </form>
-        <p class="auth-note">Dữ liệu chạy trên máy của bạn khi dùng cấu hình local.</p>
+        <button type="button" class="btn btn--ghost pwa-install" data-pwa-install>Cài đặt ứng dụng</button>
+        <p class="auth-note">Dữ liệu được lưu trên Firebase. Cần kết nối Internet.</p>
       </div>
     </section>
   </main>
@@ -70,6 +79,13 @@
         <div class="user-chip"><span id="user-avatar">A</span><div><b id="user-name">Người dùng</b><small id="user-email"></small></div></div>
       </div>
     </header>
+    <nav class="mobile-nav" aria-label="Điều hướng điện thoại">
+      <button type="button" data-mobile-view="manage" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 10 12 3l9 7v10H3z"/><path d="M9 20v-7h6v7"/></svg><span>Thu chi</span></button>
+      <button type="button" data-mobile-view="reports"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 3v17h17M8 16v-5m5 5V6m5 10v-8"/></svg><span>Báo cáo</span></button>
+      <button type="button" id="mobile-add" class="mobile-add" aria-label="Thêm nhanh giao dịch"><span class="mobile-add-icon">+</span><span>Thêm</span></button>
+      <button type="button" data-mobile-view="goals"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg><span>Mục tiêu</span></button>
+      <button type="button" data-mobile-view="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="m10 3-1 3-3 1-3 3 2 2-1 3 3 3 3-1 2 3 3-2 3 1 3-3-1-3 2-2-3-3-3-1-1-3z"/></svg><span>Cài đặt</span></button>
+    </nav>
     <div id="sidebar-overlay" class="sidebar-overlay"></div>
     <section class="content">
       <div id="view-manage" class="view active">
@@ -98,6 +114,7 @@
             <article class="card calendar-card">
               <div class="weekday-row"><span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span></div>
               <div id="calendar-grid" class="calendar-grid"></div>
+              <p id="mobile-day-detail" class="mobile-day-detail" aria-live="polite"></p>
             </article>
             <aside class="card insight-card">
               <div class="card__header"><div><small>PHÂN BỔ CHI TIÊU</small><h3>Theo danh mục</h3></div><span class="pill">Tháng</span></div>
@@ -163,6 +180,7 @@
         <div id="goal-list" class="goal-grid"></div>
       </div>
       <div id="view-settings" class="view">
+        <article class="card pwa-settings"><div><b>Family Money v1.0.7</b><p>Ứng dụng web · Android &amp; iPhone</p></div><button type="button" class="btn btn--soft" data-pwa-install>Cài đặt ứng dụng</button><button type="button" class="btn btn--ghost" id="pwa-check-update">Kiểm tra cập nhật</button></article>
         <div class="page-actions"><div><p class="eyebrow">TÙY CHỈNH & CỘNG TÁC</p><h3>Cài đặt</h3></div></div>
         <div class="settings-grid">
           <article class="card"><div class="card__header"><div><small>TÀI KHOẢN</small><h3>Tùy chọn ứng dụng</h3></div></div><form id="preferences-form" class="stack"><div><label>Đơn vị tiền</label><select name="currency"><option>VND</option><option>USD</option><option>EUR</option></select></div><div><label>Giao diện</label><select name="theme"><option value="light">Sáng</option><option value="dark">Tối</option><option value="system">Theo hệ thống</option></select></div><button class="btn btn--primary">Lưu tùy chọn</button></form></article>
@@ -173,7 +191,9 @@
       </div>
     </section>
   </div>
-  <dialog id="modal" class="modal"><div class="modal__box"><div class="modal__header"><div><p class="eyebrow" id="modal-eyebrow">THÊM MỚI</p><h3 id="modal-title">Biểu mẫu</h3></div><button class="icon-btn" type="button" data-close-modal aria-label="Đóng">×</button></div><div id="modal-body"></div></div></dialog>
+  <dialog id="modal" class="modal" aria-labelledby="modal-title"><div class="modal__box"><div class="modal__header"><div><p class="eyebrow" id="modal-eyebrow">THÊM MỚI</p><h3 id="modal-title">Biểu mẫu</h3></div><button class="icon-btn" type="button" data-close-modal aria-label="Đóng">×</button></div><div id="modal-body"></div></div></dialog>
+  <dialog id="pwa-install-dialog" class="pwa-install-dialog" aria-labelledby="pwa-install-title"><h3 id="pwa-install-title">Cài đặt Family Money</h3><p id="pwa-install-help"></p><form method="dialog"><button class="btn btn--primary">Đóng</button></form></dialog>
   <script type="module" src="assets/js/app.js"></script>
+  <script type="module" src="assets/js/pwa.js"></script>
 </body>
 </html>
